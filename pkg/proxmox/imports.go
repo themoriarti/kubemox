@@ -97,7 +97,9 @@ func (pc *ProxmoxClient) UploadFromURL(ctx context.Context, node, storage, conte
 func (pc *ProxmoxClient) UploadFile(ctx context.Context, node, storage, content, filename string,
 	body io.Reader, size int64) (string, error) {
 	var upid proxmox.UPID
-	fields := map[string]string{"content": content, "filename": filename}
+	// The file part carries the name; a second "filename" text field makes the
+	// PVE 9 multipart parser reject the upload ("wrong field name 'filename"").
+	fields := map[string]string{"content": content}
 	if err := pc.Client.UploadReader(fmt.Sprintf("/nodes/%s/storage/%s/upload", node, storage),
 		fields, filename, body, size, &upid); err != nil {
 		return "", fmt.Errorf("uploading %s to %s on %s: %w", filename, storage, node, err)

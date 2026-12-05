@@ -72,6 +72,10 @@ func (f *fakeStorageAPI) handler(t *testing.T) http.Handler {
 			writeError(w, 400, err.Error())
 			return
 		}
+		if len(r.MultipartForm.Value["filename"]) != 0 {
+			writeError(w, 400, "filename must only be the file part, as PVE parses it")
+			return
+		}
 		file, hdr, err := r.FormFile("filename")
 		if err != nil {
 			writeError(w, 400, err.Error())
