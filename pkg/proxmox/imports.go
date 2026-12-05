@@ -55,8 +55,8 @@ func StorageFileVolid(storage, content, filename string) string {
 
 // UploadFromURL downloads source and uploads it, under filename and the given
 // content type, to the storage of node. It blocks for the whole transfer and
-// returns the volume id of the file. A body of unknown length is spooled to a
-// temporary file first, because the upload API wants Content-Length.
+// returns the volume id of the file. The body is spooled to a temporary file
+// first: the upload API wants Content-Length and must not wait on the origin.
 func (pc *ProxmoxClient) UploadFromURL(ctx context.Context, node, storage, content, filename, source string,
 ) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, importDownloadTimeout)
@@ -73,22 +73,21 @@ func (pc *ProxmoxClient) UploadFromURL(ctx context.Context, node, storage, conte
 	if res.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("downloading %s: HTTP %s", source, res.Status)
 	}
-	var body io.Reader = res.Body
-	size := res.ContentLength
-	if size < 0 {
-		tmp, err := os.CreateTemp("", "vmvol-*")
-		if err != nil {
-			return "", fmt.Errorf("spooling %s: %w", source, err)
-		}
-		defer func() { _ = tmp.Close(); _ = os.Remove(tmp.Name()) }()
-		if size, err = io.Copy(tmp, res.Body); err != nil {
-			return "", fmt.Errorf("downloading %s: %w", source, err)
-		}
-		if _, err = tmp.Seek(0, io.SeekStart); err != nil {
-			return "", fmt.Errorf("spooling %s: %w", source, err)
-		}
-		body = tmp
+	// Always spool: streaming straight from a slow origin leaves the upload
+	// idle, and pveproxy drops a client that stalls ("Connection timed out").
+	tmp, err := os.CreateTemp("", "vmvol-*")
+	if err != nil {
+		return "", fmt.Errorf("spooling %s: %w", source, err)
 	}
+	defer func() { _ = tmp.Close(); _ = os.Remove(tmp.Name()) }()
+	size, err := io.Copy(tmp, res.Body)
+	if err != nil {
+		return "", fmt.Errorf("downloading %s: %w", source, err)
+	}
+	if _, err = tmp.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("spooling %s: %w", source, err)
+	}
+	var body io.Reader = tmp
 	return pc.UploadFile(ctx, node, storage, content, filename, body, size)
 }
 
