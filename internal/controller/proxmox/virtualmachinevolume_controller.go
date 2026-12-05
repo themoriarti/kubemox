@@ -246,7 +246,14 @@ func fileSource(vol *proxmoxv1alpha1.VirtualMachineVolume, storage, origin strin
 	if vol.Spec.Optical {
 		content = proxmox.ContentISO
 	}
-	return storage, content, proxmox.ImportFilename(vol.Namespace, vol.Name, origin)
+	filename := proxmox.ImportFilename(vol.Namespace, vol.Name, origin)
+	// PVE accepts only ova/ovf/qcow2/raw/vmdk for import content, while cloud
+	// images are published as .img (qcow2 inside).
+	// shortcut: every .img is taken as qcow2; sniff the magic when a raw .img shows up.
+	if base, ok := strings.CutSuffix(filename, ".img"); ok && content == proxmox.ContentImport {
+		filename = base + ".qcow2"
+	}
+	return storage, content, filename
 }
 
 // resolveSource turns the spec source into the import-from argument: a

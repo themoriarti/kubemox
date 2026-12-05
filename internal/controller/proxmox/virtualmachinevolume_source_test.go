@@ -136,3 +136,16 @@ func TestResolveSourceAcrossNamespaces(t *testing.T) {
 		})
 	}
 }
+
+func TestFileSourceImgBecomesQcow2ForImport(t *testing.T) {
+	vol := volumeFixture(sourceTestTenant, "web", sourceTestNode, false)
+	const img = "https://cloud-images.example.org/noble-server-cloudimg-amd64.img"
+
+	if _, content, name := fileSource(vol, "", img); content != "import" || name != "vmvol-team-a-web.qcow2" {
+		t.Errorf("import: got %s %s", content, name)
+	}
+	vol.Spec.Optical = true
+	if _, content, name := fileSource(vol, "", img); content != "iso" || name != "vmvol-team-a-web.img" {
+		t.Errorf("iso keeps .img: got %s %s", content, name)
+	}
+}
