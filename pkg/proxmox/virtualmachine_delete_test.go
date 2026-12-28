@@ -22,7 +22,7 @@ func newDeletingHost(t *testing.T, h *deletingHost) *ProxmoxClient {
 	base := "/api2/json/nodes/" + lxcTestNode
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+base+"/status", func(w http.ResponseWriter, _ *http.Request) {
-		writeCTData(w, map[string]any{"uptime": 1})
+		writeCTData(w, refusedNode{Node: lxcTestNode})
 	})
 	mux.HandleFunc("GET "+base+"/qemu", func(w http.ResponseWriter, _ *http.Request) {
 		if h.failList {
@@ -50,7 +50,7 @@ func newDeletingHost(t *testing.T, h *deletingHost) *ProxmoxClient {
 		writeCTData(w, fakeCTUPID("qmdestroy", h.vmid))
 	})
 	mux.HandleFunc("GET "+base+"/tasks/", func(w http.ResponseWriter, _ *http.Request) {
-		writeCTData(w, refusingTask{"stopped", "OK"})
+		writeCTData(w, refusingTask{VirtualMachineStoppedState, "OK"})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
