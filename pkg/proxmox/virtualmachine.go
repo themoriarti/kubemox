@@ -253,12 +253,19 @@ func (pc *ProxmoxClient) GetOSInfo(vmName, nodeName string) string {
 }
 
 func (pc *ProxmoxClient) DeleteVM(vmName, nodeName string) error {
+	// Look the machine up again: a cached VMID may be gone or reused by now.
+	pc.forgetVM(vmName, nodeName)
+	vmID, err := pc.getVMID(vmName, nodeName)
+	if err != nil {
+		return err
+	}
+	if vmID == 0 {
+		// Only a node that answered without this machine completes the deletion.
+		return &NotFoundError{Message: fmt.Sprintf("VirtualMachine %s not found on node %s", vmName, nodeName)}
+	}
 	VirtualMachine, err := pc.getVirtualMachine(vmName, nodeName)
 	if err != nil {
-		// No need to log the error here
-		// log.Log.Error(err, "Error getting VM")
-		// Make the error as not found error to complete the deletion
-		return &NotFoundError{Message: err.Error()}
+		return err
 	}
 	// Ping to get latest status
 	err = VirtualMachine.Ping(ctx)

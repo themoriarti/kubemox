@@ -216,6 +216,15 @@ func (pc *ProxmoxClient) setCachedVMID(nodeName, vmName string, vmID int) {
 	pc.nodesCache[nodeName].vms[vmName] = vmID
 }
 
+// forgetVM drops what the cache knows about a machine, by name.
+func (pc *ProxmoxClient) forgetVM(vmName, nodeName string) {
+	pc.vmIDMutex.Lock()
+	defer pc.vmIDMutex.Unlock()
+	cache := pc.nodesCache[nodeName]
+	delete(cache.vmObjs, cache.vms[vmName])
+	delete(cache.vms, vmName)
+}
+
 func (pc *ProxmoxClient) setCachedVM(nodeName string, vmID int, vm *proxmox.VirtualMachine) {
 	pc.vmIDMutex.Lock()
 	defer pc.vmIDMutex.Unlock()
